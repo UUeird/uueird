@@ -5,10 +5,8 @@
 - All work happens on `dev` or a feature branch cut from `dev`
 - `main` is the production branch — merges to `main` trigger a GitHub Pages deploy
 - Open PRs in **draft mode** by default: `gh pr create --draft --base main`
-- CI runs Playwright tests on every push to an open PR (draft or not)
-- CI automatically marks PR **ready for review** when tests pass (via GitHub GraphQL API)
-- CI automatically converts PR back to **draft** when tests fail
-- Do not manually mark a PR ready — let CI do it
+- Tests run locally, not on PRs: once `npm test` passes on the pushed commit, mark the PR ready with `gh pr ready`
+- For risky changes such as dependency upgrades, also run the suite in CI: `gh workflow run test.yml --ref <branch>`
 - Never push directly to `main`
 
 ## Plan Board
@@ -20,7 +18,8 @@
 
 - Tests live in `tests/site.spec.ts`, run with `npm test`
 - Tests run against the local dev server (auto-started by Playwright config on port 4322)
-- Run the full suite locally before pushing: `npm test`
+- Run the full suite locally before pushing: `npm test`. Nothing runs it automatically, and the deploy only builds
+- After a Playwright update, run `npx playwright install` to get the matching browsers
 - Tests cover Chromium, Firefox, and WebKit
 - Use `main h1` (not bare `h1`) in locators — Astro's dev toolbar injects extra h1s in the page
 
