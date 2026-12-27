@@ -1,13 +1,13 @@
 ---
 name: release
-description: "Ship open work, one PR or (with no args) every open PR checked once on one integration branch: commit, push, open the draft PR to main, wait for CI to mark it ready, merge, confirm the GitHub Pages deploy, move the board ticket. Use when the user says 'release', 'ship it', 'land this'. The gate for moving the board ticket to done is the Deploy run publishing the merge commit and the live site serving it."
+description: "Ship open work, one PR or (with no args) every open PR checked once on one integration branch: commit, push, open the draft PR to main, run the tests locally, mark it ready, merge, confirm the GitHub Pages deploy, move the board ticket. Use when the user says 'release', 'ship it', 'land this'. The gate for moving the board ticket to done is the Deploy run publishing the merge commit and the live site serving it."
 ---
 
 Take open work from branch to merged, deployed, and cleaned up: one PR, or every open PR at once.
-Two workflows matter: `.github/workflows/test.yml` ("Tests") runs Playwright on
-every push to a PR against `main` and flips the PR between draft and ready, and
-`.github/workflows/deploy.yml` ("Deploy to GitHub Pages") builds and deploys on
-pushes to `main`. Several PRs release together, checked once (next section).
+Tests run locally with `npm test`; nothing runs them on a PR. Two workflows
+matter: `.github/workflows/deploy.yml` ("Deploy to GitHub Pages") builds and
+deploys on pushes to `main` without testing, and `.github/workflows/test.yml`
+("Tests") runs Playwright only when started by hand. Several PRs release together, checked once (next section).
 
 ## Several PRs at once: one integration branch, checked once
 
@@ -31,7 +31,8 @@ holding them all. With one PR, the steps below are the whole flow.
 3. **Check it once, on `release-verify`:** `npm test`. **Never merge known-red**:
    find which PR a failure belongs to, fix it on that PR's branch, push,
    rebuild the integration branch and check again.
-4. **Merge every PR in order**, only after step 3 passes, and CI has marked each PR ready (its own run of the tests on that PR). If
+4. **Merge every PR in order**, only after step 3 passes. Mark each one ready first
+   (`gh pr ready <PR#>`). If
    another open PR is stacked on a branch, retarget it to `main` first
    (`gh pr edit <stacked> --base main`): deleting a PR's base branch closes
    that PR. Merge each with `gh pr merge <PR#> --merge`.
@@ -56,13 +57,16 @@ holding them all. With one PR, the steps below are the whole flow.
 - Open the PR if there isn't one: `gh pr create --draft --base main`. Otherwise
   refresh the body (`gh pr edit`) so it describes everything on the branch.
 
-### 2. Wait for CI, then merge
+### 2. Test locally, then merge
 
-- `gh pr checks <PR#> --watch`. CI marks the PR ready when tests pass and puts
-  it back in draft when they fail. Never mark it ready by hand.
-- If it's red, fix it on the branch and push again; don't merge.
-- Once it's ready and mergeable (`gh pr view <PR#> --json isDraft,mergeable`),
-  merge with `gh pr merge <PR#> --merge`. Add `--delete-branch` only for a
+- The branch must contain `origin/main`'s tip (merge it in if not), so the tree
+  you test is the tree that lands. With a clean working tree at the pushed
+  commit, run `npm test`. A run from step 1 counts if nothing has changed since.
+- For risky changes such as dependency upgrades, also run the suite in CI:
+  `gh workflow run test.yml --ref <branch>`, then `gh run watch <id> --exit-status`.
+- If it's red, fix it on the branch, push and test again; don't merge.
+- Once it's green, `gh pr ready <PR#>`, check it's mergeable
+  (`gh pr view <PR#> --json isDraft,mergeable`), and merge with `gh pr merge <PR#> --merge`. Add `--delete-branch` only for a
   feature branch, never for `dev`.
 
 ### 3. Clean up
