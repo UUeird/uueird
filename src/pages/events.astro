@@ -1,13 +1,59 @@
 ---
+import { getCollection } from 'astro:content';
 import Base from '../layouts/Base.astro';
+
+const events = (await getCollection('events'))
+  .map((e) => e.data)
+  .sort((a, b) => b.date.localeCompare(a.date));
+const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date());
+const upcoming = events.filter((e) => e.date >= today).reverse();
+const past = events.filter((e) => e.date < today);
+
+const dateFormat = new Intl.DateTimeFormat('en-US', {
+  weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC',
+});
+const sections = [
+  { id: 'upcoming', heading: 'Upcoming', items: upcoming },
+  { id: 'past', heading: 'Past', items: past },
+];
 ---
 
 <Base title="Events — UUeird">
   <main>
     <h1>Events</h1>
-    <p class="empty">No upcoming events.</p>
+    {sections.map(({ id, heading, items }) => (
+      <section id={id}>
+        <h2>{heading}</h2>
+        {id === 'upcoming' && <p class="empty" hidden={items.length > 0}>No upcoming events.</p>}
+        <ul>
+          {items.map((e) => (
+            <li class="event" data-date={e.date}>
+              <time datetime={e.date}>{dateFormat.format(new Date(e.date))}</time>
+              <div>
+                <h3>{e.title}</h3>
+                <p>{e.venue}, {e.location}</p>
+              </div>
+              {e.ticket_url && <a class="tickets" href={e.ticket_url} target="_blank" rel="noopener">Tickets</a>}
+            </li>
+          ))}
+        </ul>
+      </section>
+    ))}
   </main>
 </Base>
+
+<script>
+  // The build date goes stale, so split the shows again by today's date.
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date());
+  const newestFirst = [...document.querySelectorAll<HTMLElement>('.event')]
+    .sort((a, b) => b.dataset.date!.localeCompare(a.dataset.date!));
+  const upcoming = newestFirst.filter((el) => el.dataset.date! >= today).reverse();
+  const past = newestFirst.filter((el) => el.dataset.date! < today);
+
+  document.querySelector('#upcoming ul')!.replaceChildren(...upcoming);
+  document.querySelector('#past ul')!.replaceChildren(...past);
+  document.querySelector<HTMLElement>('.empty')!.hidden = upcoming.length > 0;
+</script>
 
 <style>
   main {
@@ -23,7 +69,72 @@ import Base from '../layouts/Base.astro';
     margin-bottom: 2rem;
   }
 
+  section {
+    margin-bottom: 3rem;
+  }
+
+  h2 {
+    font-size: 0.8rem;
+    font-weight: 400;
+    color: var(--color-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    margin-bottom: 1rem;
+  }
+
+  ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .event {
+    display: grid;
+    grid-template-columns: 9rem 1fr auto;
+    gap: 0.25rem 1.5rem;
+    align-items: baseline;
+    padding: 1rem 0;
+    border-top: 1px solid #222;
+  }
+
+  time,
+  .event p {
+    font-size: 0.875rem;
+    color: var(--color-muted);
+  }
+
+  h3 {
+    font-size: 1rem;
+    font-weight: 700;
+    line-height: 1.3;
+    margin-bottom: 0.25rem;
+  }
+
+  .tickets {
+    padding: 0.5rem 0.9rem;
+    background: #f0f0f0;
+    color: #111;
+    font-size: 0.8rem;
+    font-weight: 700;
+    text-decoration: none;
+  }
+
+  #past .tickets {
+    display: none;
+  }
+
   .empty {
     color: var(--color-muted);
+  }
+
+  @media (max-width: 560px) {
+    .event {
+      grid-template-columns: 1fr;
+    }
+
+    .tickets {
+      justify-self: start;
+      margin-top: 0.5rem;
+    }
   }
 </style>

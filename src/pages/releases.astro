@@ -4,6 +4,7 @@ import Base from '../layouts/Base.astro';
 
 const allReleases = await getCollection('releases');
 const releases = allReleases.sort((a, b) => b.data.date.localeCompare(a.data.date));
+const dateFormat = new Intl.DateTimeFormat('en-US', { dateStyle: 'long', timeZone: 'UTC' });
 ---
 
 <Base title="Releases — UUeird">
@@ -19,11 +20,14 @@ const releases = allReleases.sort((a, b) => b.data.date.localeCompare(a.data.dat
             data-title={r.data.title}
             data-artist={r.data.artist}
             data-artwork={r.data.artwork}
+            data-date={r.data.date}
+            data-date-label={dateFormat.format(new Date(r.data.date))}
             data-embed={embedUrl}
             data-links={JSON.stringify(r.data.links)}
           >
             <div class="card-inner">
               <img src={r.data.artwork} alt={`${r.data.artist} — ${r.data.title}`} width="300" height="300" />
+              <span class="new-badge" hidden>New</span>
             </div>
             <div class="info">
               <span class="artist">{r.data.artist}</span>
@@ -46,6 +50,7 @@ const releases = allReleases.sort((a, b) => b.data.date.localeCompare(a.data.dat
       <div id="modal-info-col">
         <span id="modal-artist"></span>
         <span id="modal-title"></span>
+        <time id="modal-date"></time>
         <ul id="modal-links"></ul>
       </div>
     </div>
@@ -90,6 +95,7 @@ const releases = allReleases.sort((a, b) => b.data.date.localeCompare(a.data.dat
   const artEl      = document.getElementById('modal-art') as HTMLImageElement;
   const artistEl   = document.getElementById('modal-artist')!;
   const titleEl    = document.getElementById('modal-title')!;
+  const dateEl     = document.getElementById('modal-date') as HTMLTimeElement;
   const linksEl    = document.getElementById('modal-links')!;
 
   function buildLinks(links: Record<string, string>) {
@@ -132,6 +138,8 @@ const releases = allReleases.sort((a, b) => b.data.date.localeCompare(a.data.dat
     embedFrame.src = card.dataset.embed!;
     artistEl.textContent = card.dataset.artist!;
     titleEl.textContent  = card.dataset.title!;
+    dateEl.dateTime      = card.dataset.date!;
+    dateEl.textContent   = card.dataset.dateLabel!;
 
     buildLinks(links);
 
@@ -152,7 +160,12 @@ const releases = allReleases.sort((a, b) => b.data.date.localeCompare(a.data.dat
     if (modal.classList.contains('open')) embedFrame.classList.add('loaded');
   });
 
+  const NEW_FOR_MS = 90 * 24 * 60 * 60 * 1000;
+
   document.querySelectorAll<HTMLElement>('.card').forEach((card) => {
+    // Checked in the browser so the badge expires without a rebuild.
+    const isNew = Date.now() - Date.parse(card.dataset.date!) < NEW_FOR_MS;
+    card.querySelector<HTMLElement>('.new-badge')!.hidden = !isNew;
     card.addEventListener('click', () => openModal(card));
   });
 
@@ -187,6 +200,7 @@ const releases = allReleases.sort((a, b) => b.data.date.localeCompare(a.data.dat
   }
 
   .card-inner {
+    position: relative;
     aspect-ratio: 1;
     overflow: hidden;
     background: #1a1a1a;
@@ -199,6 +213,20 @@ const releases = allReleases.sort((a, b) => b.data.date.localeCompare(a.data.dat
     object-fit: cover;
     display: block;
     transition: opacity 0.2s;
+  }
+
+  .new-badge {
+    position: absolute;
+    top: 0.5rem;
+    left: 0.5rem;
+    padding: 0.3rem 0.5rem;
+    background: #f0f0f0;
+    color: #111;
+    font-size: 0.7rem;
+    font-weight: 700;
+    line-height: 1;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
   }
 
   .card:hover .card-inner img {
@@ -346,6 +374,11 @@ const releases = allReleases.sort((a, b) => b.data.date.localeCompare(a.data.dat
     font-weight: 700;
     letter-spacing: -0.02em;
     line-height: 1.2;
+  }
+
+  #modal-date {
+    font-size: 0.8rem;
+    color: var(--color-muted);
     margin-bottom: 0.5rem;
   }
 
