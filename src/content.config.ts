@@ -25,4 +25,15 @@ const releases = defineCollection({
   }),
 });
 
-export const collections = { releases };
+const events = defineCollection({
+  loader: glob({ pattern: '*.json', base: './src/content/events' }),
+  schema: z.object({
+    title: z.string(),
+    date: z.iso.date(),
+    venue: z.string(),
+    location: z.string(),
+    ticket_url: z.url().optional(),
+  }),
+});
+
+export const collections = { releases, events };

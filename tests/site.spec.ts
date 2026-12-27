@@ -164,6 +164,41 @@ test.describe('Releases', () => {
   });
 });
 
+// --- Events page ---
+test.describe('Events', () => {
+  test('lists past events newest first', async ({ page }) => {
+    await page.goto('/events');
+    const dates = await page.locator('#past .event').evaluateAll((els) => els.map((el) => (el as HTMLElement).dataset.date!));
+    expect(dates.length).toBeGreaterThanOrEqual(18);
+    expect(dates).toEqual([...dates].sort().reverse());
+    await expect(page.locator('#past .event').last()).toContainText('Thu, Dec 14, 2017');
+    await expect(page.locator('#past .event').last()).toContainText('Edgewood Speakeasy, Atlanta, GA');
+  });
+
+  test('a show stays upcoming through its date in Atlanta', async ({ page }) => {
+    const upcoming = page.locator('#upcoming .event');
+
+    await page.clock.setFixedTime(new Date('2019-04-12T03:59:00Z'));
+    await page.goto('/events');
+    await expect(upcoming.nth(0)).toHaveAttribute('data-date', '2019-04-11');
+    await expect(upcoming.nth(1)).toHaveAttribute('data-date', '2019-05-09');
+    await expect(page.locator('.empty')).toBeHidden();
+    await expect(page.locator('#past .event').first()).toHaveAttribute('data-date', '2019-03-14');
+
+    await page.clock.setFixedTime(new Date('2019-04-12T04:01:00Z'));
+    await page.reload();
+    await expect(upcoming.first()).toHaveAttribute('data-date', '2019-05-09');
+    await expect(page.locator('#past .event').first()).toHaveAttribute('data-date', '2019-04-11');
+  });
+
+  test('says so when nothing is upcoming', async ({ page }) => {
+    await page.clock.setFixedTime(new Date('2100-01-01T12:00:00Z'));
+    await page.goto('/events');
+    await expect(page.locator('.empty')).toBeVisible();
+    await expect(page.locator('#upcoming .event')).toHaveCount(0);
+  });
+});
+
 // --- Mobile ---
 test.describe('Mobile', () => {
   test.use({ viewport: { width: 390, height: 844 } }); // iPhone 14

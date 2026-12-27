@@ -33,6 +33,8 @@
   - `bandcamp_embed` — `{ type: "album" | "track", id: "numeric_id" }`
   - `links` — object with any of: `bandcamp`, `spotify`, `apple_music`, `soundcloud`, `amazon_music`, `beatport`
 - Releases are sorted newest-first by `date` on the releases page
+- Shows live in `src/content/events/`, one JSON file per show, named `YYYY-MM-DD-<slug>.json`, with `title`, `date` (YYYY-MM-DD), `venue`, `location` and an optional `ticket_url` (usually Eventbrite)
+- The events page moves a show from Upcoming to Past in the browser once its date has passed in Atlanta
 
 ## Code Style
 
