@@ -103,6 +103,30 @@ test.describe('Releases', () => {
     await expect(page.locator('#modal-embed')).toBeVisible();
   });
 
+  test('modal shows the release date', async ({ page }) => {
+    await page.goto('/releases');
+    await page.locator('.card', { hasText: 'Resonator [UU014]' }).first().click();
+    const date = page.locator('#modal-date');
+    await expect(date).toHaveAttribute('datetime', '2020-04-23');
+    await expect(date).toHaveText('April 23, 2020');
+  });
+
+  test('new badge shows for 90 days after release', async ({ page }) => {
+    await page.goto('/releases');
+    const card = page.locator('.card').first();
+    const released = Date.parse((await card.getAttribute('data-date'))!);
+    const day = 24 * 60 * 60 * 1000;
+
+    await page.clock.setFixedTime(released + 89 * day);
+    await page.reload();
+    await expect(card.locator('.new-badge')).toBeVisible();
+    await expect(page.locator('.card').last().locator('.new-badge')).toBeHidden();
+
+    await page.clock.setFixedTime(released + 90 * day);
+    await page.reload();
+    await expect(card.locator('.new-badge')).toBeHidden();
+  });
+
   test('modal shows release artwork behind the loading player', async ({ page }) => {
     await page.goto('/releases');
     const card = page.locator('.card').nth(1);
